@@ -6,11 +6,15 @@ import { supabase } from '@/lib/supabase'
 export default function ProfilePage() {
   const [displayName, setDisplayName] = useState('')
   const [subject, setSubject] = useState('')
+  const [availableDate, setAvailableDate] = useState('')
   const [availableFrom, setAvailableFrom] = useState('')
   const [availableTo, setAvailableTo] = useState('')
   const [error, setError] = useState('')
   const [userId, setUserId] = useState<string | null>(null)
   const router = useRouter()
+
+  // Today's date as YYYY-MM-DD in the user's local timezone
+  const today = new Date().toLocaleDateString('en-CA')
 
   useEffect(() => {
     const checkUser = async () => {
@@ -29,10 +33,16 @@ export default function ProfilePage() {
     setError('')
     if (!userId) return
 
+    if (availableTo <= availableFrom) {
+      setError('End time must be after start time')
+      return
+    }
+
     const { error } = await supabase.from('profiles').upsert({
       id: userId,
       display_name: displayName,
       subject,
+      available_date: availableDate,
       available_from: availableFrom,
       available_to: availableTo,
     })
@@ -62,6 +72,15 @@ export default function ProfilePage() {
           placeholder="Subject (e.g. DSA, DBMS)"
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
+          required
+          style={{ display: 'block', width: '100%', marginBottom: 10, padding: 8 }}
+        />
+        <label>Available on</label>
+        <input
+          type="date"
+          value={availableDate}
+          min={today}
+          onChange={(e) => setAvailableDate(e.target.value)}
           required
           style={{ display: 'block', width: '100%', marginBottom: 10, padding: 8 }}
         />
