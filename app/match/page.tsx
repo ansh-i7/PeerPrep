@@ -32,6 +32,7 @@ export default function MatchPage() {
           setMatchId(data.match.id)
         } else {
           setMatched(false)
+          setBusy(Boolean(data.busy))
         }
       } catch (err) {
         setError('Could not reach matching service')
@@ -59,8 +60,11 @@ export default function MatchPage() {
             Go to Chat
           </button>
         </div>
-      ) : (
-        <p>No match yet. Check back soon, or make sure your profile subject/time overlaps with another user's.</p>
+      ) : (busy ? (
+          <p>You're marked as busy, so we're not looking for new matches. Switch to Available on your profile to start matching.</p>
+        ) : (
+          <p>No match yet. Check back soon, or make sure your profile subject/time overlaps with another user's.</p>
+        )
       )}
     </div>
   )
