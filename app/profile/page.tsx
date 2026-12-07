@@ -181,7 +181,7 @@ export default function ProfilePage() {
         />
         {error && <p style={{ color: 'red' }}>{error}</p>}
         <button type="submit" style={{ padding: '8px 16px' }}>
-          {isBusy ? 'Save profile' : 'Save & Find Match'}
+          {isBusy ? 'Save profile' : 'Save & Find Partners'}
         </button>
       </form>
     </div>
