@@ -8,6 +8,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL
 export default function MatchPage() {
   const [loading, setLoading] = useState(true)
   const [matched, setMatched] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [partner, setPartner] = useState<any>(null)
   const [matchId, setMatchId] = useState<string | null>(null)
   const [error, setError] = useState('')
