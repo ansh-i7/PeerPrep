@@ -40,28 +40,32 @@ export default function ChatPage() {
   useEffect(() => {
     if (!userId) return
 
-    const fetchMessages = async (isInitial = false) => {
+    const fetchMessages = async () => {
       try {
-        const url = isInitial
-          ? `${API_URL}/messages/${matchId}`
-          : `${API_URL}/messages/${matchId}?since=${lastTimestamp.current}`
+        const since = lastTimestamp.current
+        const url = since
+          ? `${API_URL}/messages/${matchId}?since=${encodeURIComponent(since)}`
+          : `${API_URL}/messages/${matchId}`
 
         const res = await fetch(url)
+        if (!res.ok) return
         const data = await res.json()
+        const incoming: Message[] = data.messages ?? []
+        if (incoming.length === 0) return
 
-        if (data.messages && data.messages.length > 0) {
-          setMessages((prev) => isInitial ? data.messages : [...prev, ...data.messages])
-          lastTimestamp.current = data.messages[data.messages.length - 1].created_at
-        } else if (isInitial) {
-          setMessages([])
-        }
-      } catch (err) {
+        lastTimestamp.current = incoming[incoming.length - 1].created_at
+        setMessages((prev) => {
+          const known = new Set(prev.map((m) => m.id))
+          const fresh = incoming.filter((m) => !known.has(m.id))
+          return fresh.length ? [...prev, ...fresh] : prev
+        })
+      } catch {
         setError('Could not load messages')
       }
     }
 
-    fetchMessages(true)
-    const interval = setInterval(() => fetchMessages(false), 3000)
+    fetchMessages()
+    const interval = setInterval(fetchMessages, 3000)
     return () => clearInterval(interval)
   }, [userId, matchId])
 
@@ -70,7 +74,7 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const handleSend = async (e: React.FormEvent) => {
+    const handleSend = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!input.trim() || !userId) return
 
@@ -102,12 +106,16 @@ export default function ChatPage() {
       } catch {}
 
       if (!res.ok || !data?.message) {
-        throw new Error(data?.error || 'Server did not respond correctly. Try again in a moment.')
+        throw new Error(data?.error || `Send failed (status ${res.status})`)
       }
 
-      lastTimestamp.current = data.message.created_at
+      // Swap the temporary bubble for the saved message, without duplicating it
+      const saved: Message = data.message
+      setMessages((prev) => {
+        const rest = prev.filter((m) => m.id !== tempId)
+        return rest.some((m) => m.id === saved.id) ? rest : [...rest, saved]
+      })
     } catch (err) {
-      // Undo the fake message and give the text back so nothing is lost
       setMessages((prev) => prev.filter((m) => m.id !== tempId))
       setInput(content)
       setError(err instanceof Error ? err.message : 'Failed to send message')
