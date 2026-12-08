@@ -14,6 +14,7 @@ type Profile = {
   available_to: string
 }
 
+type Candidate = Profile & { request_state: 'none' | 'sent' | 'received' | 'declined' }
 type MatchEntry = { match: { id: string }; partner: Profile }
 
 const formatTime = (t: string) => t.slice(0, 5)
@@ -29,13 +30,13 @@ export default function MatchPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [matches, setMatches] = useState<MatchEntry[]>([])
-  const [candidates, setCandidates] = useState<Profile[]>([])
-  const [connectingId, setConnectingId] = useState<string | null>(null)
+  const [candidates, setCandidates] = useState<Candidate[]>([])
+  const [incomingCount, setIncomingCount] = useState(0)
+  const [sendingId, setSendingId] = useState<string | null>(null)
   const [error, setError] = useState('')
   const router = useRouter()
 
   const load = useCallback(async (uid: string) => {
-    setError('')
     try {
       const res = await fetch(`${API_URL}/candidates/${uid}`)
       const data = await res.json()
@@ -49,9 +50,11 @@ export default function MatchPage() {
         return
       }
 
+      setError('')
       setBusy(data.busy)
       setMatches(data.matches)
       setCandidates(data.candidates)
+      setIncomingCount(data.incomingCount)
     } catch {
       setError('Could not reach matching service. Check your connection or try again in a moment.')
     } finally {
@@ -72,28 +75,31 @@ export default function MatchPage() {
     init()
   }, [router, load])
 
-  const connect = async (partnerId: string) => {
+  const sendRequest = async (partnerId: string) => {
     if (!userId) return
-    setConnectingId(partnerId)
-    setError('')
+    setSendingId(partnerId)
     try {
-      const res = await fetch(`${API_URL}/matches`, {
+      const res = await fetch(`${API_URL}/requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, partner_id: partnerId }),
+        body: JSON.stringify({ from_user: userId, to_user: partnerId }),
       })
       const data = await res.json()
 
       if (!res.ok) {
-        setError(data.error || 'Could not connect')
         await load(userId) // the list was probably stale, refresh it
+        setError(data.error || 'Could not send request')
         return
       }
-      router.push(`/chat/${data.match.id}`)
+      if (data.match) {
+        router.push(`/chat/${data.match.id}`)
+        return
+      }
+      await load(userId)
     } catch {
       setError('Could not reach matching service.')
     } finally {
-      setConnectingId(null)
+      setSendingId(null)
     }
   }
 
@@ -120,17 +126,44 @@ export default function MatchPage() {
     cursor: 'pointer',
     whiteSpace: 'nowrap',
   }
+  const btnLight: React.CSSProperties = {
+    ...btn,
+    background: '#fff',
+    color: '#111',
+    border: '1px solid #ccc',
+  }
+
+  const renderAction = (c: Candidate) => {
+    if (c.request_state === 'sent') {
+      return <button style={{ ...btnLight, opacity: 0.6 }} disabled>Request sent</button>
+    }
+    if (c.request_state === 'declined') {
+      return <button style={{ ...btnLight, opacity: 0.6 }} disabled>Declined</button>
+    }
+    if (c.request_state === 'received') {
+      return <button style={btn} onClick={() => router.push('/requests')}>Respond</button>
+    }
+    return (
+      <button
+        style={{ ...btn, opacity: sendingId === c.id ? 0.6 : 1 }}
+        disabled={sendingId !== null}
+        onClick={() => sendRequest(c.id)}
+      >
+        {sendingId === c.id ? 'Sending...' : 'Send request'}
+      </button>
+    )
+  }
 
   return (
     <div style={{ maxWidth: 480, margin: '60px auto', padding: '0 16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <h1 style={{ margin: 0 }}>Study partners</h1>
-        <button
-          onClick={() => userId && load(userId)}
-          style={{ ...btn, background: '#fff', color: '#111', border: '1px solid #ccc' }}
-        >
-          Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button style={btnLight} onClick={() => userId && load(userId)}>Refresh</button>
+          <button style={btn} onClick={() => router.push('/requests')}>
+            Requests{incomingCount > 0 ? ` (${incomingCount})` : ''}
+          </button>
+        </div>
       </div>
 
       {error && <p style={{ color: 'red' }}>{error}</p>}
@@ -178,13 +211,7 @@ export default function MatchPage() {
                 {formatTime(p.available_from)} – {formatTime(p.available_to)}
               </div>
             </div>
-            <button
-              style={{ ...btn, opacity: connectingId === p.id ? 0.6 : 1 }}
-              disabled={connectingId !== null}
-              onClick={() => connect(p.id)}
-            >
-              {connectingId === p.id ? 'Connecting...' : 'Connect'}
-            </button>
+            {renderAction(p)}
           </div>
         ))
       )}
