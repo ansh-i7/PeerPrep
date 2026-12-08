@@ -1,9 +1,9 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
-import { GraduationCap, Users, Inbox, Activity, CalendarDays, Plus, Search, UserRound } from 'lucide-react'
+import { Users, Inbox, Activity, CalendarDays, Plus, Search, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import Navbar from '@/components/Navbar'
 import styles from './dashboard.module.css'
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL
@@ -92,11 +92,6 @@ export default function DashboardPage() {
     init()
   }, [router])
 
-  const logout = async () => {
-    await supabase.auth.signOut()
-    router.push('/login')
-  }
-
   if (loading) return <div className={styles.center}>Loading your dashboard...</div>
   if (error || !data) {
     return <div className={`${styles.center} ${styles.error}`}>{error || 'Something went wrong'}</div>
@@ -106,26 +101,10 @@ export default function DashboardPage() {
   const today = new Date().toLocaleDateString('en-CA')
   const expired = profile.available_date < today
   const isBusy = profile.status === 'busy'
-  const initial = profile.display_name.charAt(0).toUpperCase()
 
   return (
     <div className={styles.page}>
-      <nav className={styles.nav}>
-        <div className={styles.brand}>
-          <GraduationCap size={24} />
-          <span className={styles.brandText}>PeerPrep</span>
-        </div>
-        <div className={styles.links}>
-          <Link href="/dashboard" className={`${styles.link} ${styles.linkActive}`}>Home</Link>
-          <Link href="/match" className={styles.link}>Partners</Link>
-          <Link href="/requests" className={styles.link}>
-            Requests{stats.pendingRequests > 0 ? ` (${stats.pendingRequests})` : ''}
-          </Link>
-          <Link href="/profile" className={styles.link}>Profile</Link>
-          <button className={styles.link} onClick={logout}>Logout</button>
-          <div className={styles.avatar}>{initial}</div>
-        </div>
-      </nav>
+      <Navbar displayName={profile.display_name} pendingCount={stats.pendingRequests} />
 
       <div className={styles.container}>
         <div className={styles.header}>
