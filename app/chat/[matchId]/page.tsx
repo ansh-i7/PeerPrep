@@ -76,10 +76,12 @@ export default function ChatPage() {
 
     const content = input.trim()
     setInput('')
+    setError('')
 
     // Optimistic render
+    const tempId = `temp-${Date.now()}`
     const tempMessage: Message = {
-      id: `temp-${Date.now()}`,
+      id: tempId,
       match_id: matchId,
       sender_id: userId,
       content,
@@ -93,12 +95,22 @@ export default function ChatPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ match_id: matchId, sender_id: userId, content }),
       })
-      const data = await res.json()
-      if (data.message) {
-        lastTimestamp.current = data.message.created_at
+
+      let data: any = null
+      try {
+        data = await res.json()
+      } catch {}
+
+      if (!res.ok || !data?.message) {
+        throw new Error(data?.error || 'Server did not respond correctly. Try again in a moment.')
       }
+
+      lastTimestamp.current = data.message.created_at
     } catch (err) {
-      setError('Failed to send message')
+      // Undo the fake message and give the text back so nothing is lost
+      setMessages((prev) => prev.filter((m) => m.id !== tempId))
+      setInput(content)
+      setError(err instanceof Error ? err.message : 'Failed to send message')
     }
   }
 
