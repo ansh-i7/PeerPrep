@@ -20,6 +20,7 @@ export default function Navbar({ displayName, pendingCount = 0 }: Props) {
     { href: '/dashboard', label: 'Home' },
     { href: '/match', label: 'Partners' },
     { href: '/requests', label: pendingCount > 0 ? `Requests (${pendingCount})` : 'Requests' },
+    { href: '/chat', label: 'Chat' },
     { href: '/profile', label: 'Profile' },
   ]
 
