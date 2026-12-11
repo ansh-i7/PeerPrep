@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/lib/api'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -6,8 +7,6 @@ import { Check, Code2, Users, ArrowRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import styles from './profile.module.css'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 type Status = 'available' | 'busy'
 type RadarState = 'idle' | 'loading' | 'ready' | 'error'
@@ -110,13 +109,12 @@ export default function ProfilePage() {
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({
-          user_id: userId,
           subject: subject.trim(),
           date: availableDate,
           from: availableFrom,
           to: availableTo,
         })
-        const res = await fetch(`${API_URL}/availability-count?${params}`)
+        const res = await apiFetch(`/availability-count?${params}`)
         const data = await res.json()
         if (cancelled) return
         if (!res.ok) {

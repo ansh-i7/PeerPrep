@@ -1,12 +1,11 @@
 'use client'
+import { apiFetch } from '@/lib/api'
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { Users, Inbox, Activity, CalendarDays, Plus, Search, UserRound } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import styles from './dashboard.module.css'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 type Profile = {
   id: string
@@ -72,7 +71,7 @@ export default function DashboardPage() {
         return
       }
       try {
-        const res = await fetch(`${API_URL}/dashboard/${user.id}`)
+        const res = await apiFetch('/dashboard')
         if (res.status === 404) {
           router.push('/profile') // no profile yet
           return

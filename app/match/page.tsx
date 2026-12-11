@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/lib/api'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -14,8 +15,6 @@ import {
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import styles from './match.module.css'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 type Profile = {
   id: string
@@ -46,6 +45,7 @@ const duration = (from: string, to: string) => {
   const hrs = Math.round(((toMinutes(to) - toMinutes(from)) / 60) * 10) / 10
   return `${hrs} ${hrs === 1 ? 'hr' : 'hrs'}`
 }
+
 // The time both people are free
 const overlap = (a: Profile, b: Profile) => ({
   from: a.available_from > b.available_from ? a.available_from : b.available_from,
@@ -83,7 +83,7 @@ export default function MatchPage() {
   const load = useCallback(
     async (uid: string) => {
       try {
-        const res = await fetch(`${API_URL}/candidates/${uid}`)
+        const res = await apiFetch('/candidates')
         if (res.status === 404) {
           router.push('/profile') // no profile yet
           return
@@ -132,10 +132,9 @@ export default function MatchPage() {
     if (!userId) return
     setSendingId(partnerId)
     try {
-      const res = await fetch(`${API_URL}/requests`, {
+      const res = await apiFetch('/requests', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from_user: userId, to_user: partnerId }),
+        body: JSON.stringify({ to_user: partnerId }),
       })
       const data = await res.json()
 

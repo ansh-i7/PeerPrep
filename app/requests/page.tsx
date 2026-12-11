@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/lib/api'
 import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -16,8 +17,6 @@ import {
 import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import styles from './requests.module.css'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 type Profile = {
   id: string
@@ -79,7 +78,7 @@ export default function RequestsPage() {
 
   const load = useCallback(async (uid: string) => {
     try {
-      const res = await fetch(`${API_URL}/requests/${uid}`)
+      const res = await apiFetch('/requests')
       const data = await res.json()
       if (!res.ok) {
         setError(data.error || 'Something went wrong')
@@ -121,10 +120,9 @@ export default function RequestsPage() {
     if (!userId) return
     setActingId(requestId)
     try {
-      const res = await fetch(`${API_URL}/requests/${requestId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ user_id: userId, action }),
+      const res = await apiFetch(`/requests/${requestId}`, {
+         method: 'PATCH',
+         body: JSON.stringify({ action }),
       })
       const data = await res.json()
       await load(userId)

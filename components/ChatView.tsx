@@ -1,4 +1,5 @@
 'use client'
+import { apiFetch } from '@/lib/api'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -7,8 +8,6 @@ import { supabase } from '@/lib/supabase'
 import Navbar from '@/components/Navbar'
 import Avatar from '@/components/Avatar'
 import styles from './ChatView.module.css'
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL
 
 type Profile = {
   id: string
@@ -105,7 +104,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
   const loadConversations = useCallback(
     async (uid: string) => {
       try {
-        const res = await fetch(`${API_URL}/conversations/${uid}`)
+        const res = await apiFetch('/conversations')
         if (res.status === 404) {
           router.push('/profile') // no profile yet
           return
@@ -177,11 +176,11 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     const fetchMessages = async (first: boolean) => {
       try {
         const since = lastTimestamp.current
-        const url = since
-          ? `${API_URL}/messages/${matchId}?since=${encodeURIComponent(since)}`
-          : `${API_URL}/messages/${matchId}`
+         const path = since
+         ? `/messages/${matchId}?since=${encodeURIComponent(since)}`
+         : `/messages/${matchId}`
 
-        const res = await fetch(url)
+         const res = await apiFetch(path)
         if (!res.ok) {
           if (first && !cancelled) setMessagesError('Could not load messages')
           return
@@ -249,10 +248,9 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     setMessages((prev) => [...prev, temp])
 
     try {
-      const res = await fetch(`${API_URL}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ match_id: matchId, sender_id: userId, content }),
+      const res = await apiFetch('/messages', {
+         method: 'POST',
+         body: JSON.stringify({ match_id: matchId, content }),
       })
 
       let data: any = null
