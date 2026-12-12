@@ -2,7 +2,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { GraduationCap, ShieldCheck, Users } from 'lucide-react'
+import { GraduationCap, ShieldCheck, Users, Mail, Lock, Eye, EyeOff } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import styles from '@/app/auth.module.css'
 
@@ -19,7 +19,11 @@ function GoogleLogo() {
 
 export default function AuthView({ mode }: { mode: 'login' | 'signup' }) {
   const isSignup = mode === 'signup'
-  const [loading, setLoading] = useState(false)
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
+  const [passwordLoading, setPasswordLoading] = useState(false)
   const [error, setError] = useState('')
   const router = useRouter()
 
@@ -32,7 +36,7 @@ export default function AuthView({ mode }: { mode: 'login' | 'signup' }) {
 
   const handleGoogle = async () => {
     setError('')
-    setLoading(true)
+    setGoogleLoading(true)
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
@@ -40,12 +44,36 @@ export default function AuthView({ mode }: { mode: 'login' | 'signup' }) {
         queryParams: { prompt: 'select_account' },
       },
     })
-    // On success the browser leaves for Google, so loading stays on
+    
     if (error) {
       setError(error.message)
-      setLoading(false)
+      setGoogleLoading(false)
     }
   }
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    setPasswordLoading(true)
+
+    const { error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    })
+
+    setPasswordLoading(false)
+    if (error) {
+      setError(
+        error.message.toLowerCase().includes('invalid login credentials')
+          ? 'Wrong email or password. If you have not set a password yet, continue with Google and add one from your account page.'
+          : error.message
+      )
+      return
+    }
+    router.replace('/dashboard')
+  }
+
+  const busy = googleLoading || passwordLoading
 
   return (
     <div className={styles.page}>
@@ -72,23 +100,76 @@ export default function AuthView({ mode }: { mode: 'login' | 'signup' }) {
 
           {error && <p className={styles.error}>{error}</p>}
 
-          <button type="button" className={styles.google} onClick={handleGoogle} disabled={loading}>
+          <button type="button" className={styles.google} onClick={handleGoogle} disabled={busy}>
             <GoogleLogo />
-            {loading
+            {googleLoading
               ? 'Redirecting to Google...'
               : isSignup
                 ? 'Sign up with Google'
                 : 'Continue with Google'}
           </button>
 
-          <p className={styles.note}>
-            PeerPrep is for Gmail accounts only (@gmail.com). Google confirms your address is real,
-            so there is no password to remember.
-          </p>
+          {isSignup ? (
+            <p className={styles.note}>
+              PeerPrep is for Gmail accounts only (@gmail.com). Google confirms your address is real.
+              After you sign in once, you can add a password in your account settings if you prefer
+              not to use Google every time.
+            </p>
+          ) : (
+            <>
+              <div className={styles.divider}>or log in with email</div>
+
+              <form onSubmit={handlePasswordLogin}>
+                <label className={styles.label} htmlFor="email">Gmail address</label>
+                <div className={styles.field}>
+                  <Mail size={16} className={styles.iconLeft} />
+                  <input
+                    id="email"
+                    type="email"
+                    placeholder="name@gmail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    className={styles.input}
+                  />
+                </div>
+
+                <label className={styles.label} htmlFor="password">Password</label>
+                <div className={styles.field}>
+                  <Lock size={16} className={styles.iconLeft} />
+                  <input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="Your password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    className={styles.input}
+                  />
+                  <button
+                    type="button"
+                    className={styles.iconRight}
+                    onClick={() => setShowPassword((s) => !s)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+
+                <button type="submit" disabled={busy} className={styles.button}>
+                  {passwordLoading ? 'Logging in...' : 'Log in'}
+                </button>
+              </form>
+
+              <p className={styles.note}>
+                New here? Sign up with Google first. Then you can add a password and use it here.
+              </p>
+            </>
+          )}
 
           <div className={styles.secure}>
             <ShieldCheck size={14} />
-            Sign-in is verified by Google
+            Accounts are verified through Google
           </div>
         </div>
 

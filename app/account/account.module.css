@@ -1,0 +1,25 @@
+.page { min-height: 100vh; background: #f6f7fb; color: #111; }
+.container { max-width: 520px; margin: 0 auto; padding: 32px 20px 48px; }
+.title { font-size: 26px; font-weight: 700; margin: 0 0 6px; }
+.sub { font-size: 14px; color: #6b7280; margin: 0 0 24px; }
+.card { background: #fff; border: 1px solid #e8eaf0; border-radius: 14px; padding: 22px; margin-bottom: 18px; }
+.cardTitle { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+.cardText { font-size: 13px; color: #6b7280; margin: 0 0 16px; line-height: 1.5; }
+.row { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; padding: 8px 0; border-top: 1px solid #f0f1f5; }
+.row:first-of-type { border-top: none; padding-top: 0; }
+.rowLabel { color: #6b7280; }
+.rowValue { font-weight: 600; overflow-wrap: anywhere; text-align: right; }
+.label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; }
+.input {
+  width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid #e3e5ec; border-radius: 10px;
+  font-size: 14px; color: #111; background: #fff; outline: none; font-family: inherit; margin-bottom: 14px;
+}
+.input:focus { border-color: #1e1b4b; box-shadow: 0 0 0 3px rgba(30, 27, 75, 0.1); }
+.primary {
+  background: #0f1020; color: #fff; border: none; border-radius: 10px; padding: 11px 18px;
+  font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+}
+.primary:disabled { opacity: 0.6; cursor: default; }
+.error { color: #d33; font-size: 13px; margin: 0 0 12px; }
+.success { color: #166534; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin: 0 0 12px; }
+.center { max-width: 480px; margin: 80px auto; padding: 0 16px; font-size: 14px; }

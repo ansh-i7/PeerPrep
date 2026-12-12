@@ -17,6 +17,7 @@
 .link:hover { color: #111; }
 .linkActive { color: #111; font-weight: 600; border-bottom-color: #22c55e; }
 .avatar {
+  text-decoration: none;
   width: 34px; height: 34px; border-radius: 50%; background: #1e1b4b; color: #fff;
   display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600;
 }

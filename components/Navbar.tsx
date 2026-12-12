@@ -44,9 +44,9 @@ export default function Navbar({ displayName, pendingCount = 0 }: Props) {
           )
         })}
         <button className={styles.link} onClick={logout}>Logout</button>
-        <div className={styles.avatar}>
+        <Link href="/account" className={styles.avatar} title="Account" aria-label="Account">
           {displayName ? displayName.charAt(0).toUpperCase() : '·'}
-        </div>
+        </Link>
       </div>
     </nav>
   )
