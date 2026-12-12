@@ -59,6 +59,32 @@
   margin: 0 0 6px;
 }
 
+.google {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 13px 0;
+  background: #fff;
+  color: #111;
+  border: 1px solid #d9dce5;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+.google:hover { background: #f6f7fb; }
+.google:disabled { opacity: 0.6; cursor: default; }
+
+.note {
+  font-size: 12px;
+  color: #6b7280;
+  margin: 14px 0 0;
+  line-height: 1.5;
+}
+
 .subtitle {
   font-size: 15px;
   color: #6b7280;

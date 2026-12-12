@@ -90,7 +90,12 @@ export default function ProfilePage() {
         setAvailableFrom(profile.available_from.slice(0, 5))
         setAvailableTo(profile.available_to.slice(0, 5))
         setStatus(profile.status)
+      } 
+      else {
+        const meta = user.user_metadata ?? {}
+        setDisplayName(meta.full_name ?? meta.name ?? '')
       }
+      
       setReady(true)
     }
     init()
