@@ -96,6 +96,12 @@
   width: 56px; height: 56px; border-radius: 50%; background: #eef0f6; color: #6b7280;
   display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
 }
+
+.timeRow { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; }
+.timeRow .time { margin-top: 0; }
+.tickSent { display: inline-flex; color: #9ca3af; }
+.tickSeen { display: inline-flex; color: #22c55e; }
+
 .stateTitle { font-size: 16px; font-weight: 600; color: #111; margin: 0 0 6px; }
 .stateText { font-size: 13px; margin: 0 0 14px; max-width: 360px; }
 .primary {

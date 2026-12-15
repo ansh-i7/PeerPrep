@@ -1,10 +1,10 @@
 'use client'
-import { apiFetch } from '@/lib/api'
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Search, Send, MessageCircle } from 'lucide-react'
+import { ArrowLeft, Search, Send, MessageCircle, Check, CheckCheck } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { apiFetch } from '@/lib/api'
 import Navbar from '@/components/Navbar'
 import Avatar from '@/components/Avatar'
 import styles from './ChatView.module.css'
@@ -96,8 +96,10 @@ export default function ChatView({ matchId }: { matchId?: string }) {
   const [input, setInput] = useState('')
   const [sendError, setSendError] = useState('')
   const [showDetails, setShowDetails] = useState(false)
+  const [partnerReadAt, setPartnerReadAt] = useState<string | null>(null)
 
   const lastTimestamp = useRef<string | null>(null)
+  const lastMarked = useRef<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const stick = useRef(true)
 
@@ -160,6 +162,8 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     setShowDetails(false)
     setSendError('')
     setInput('')
+    setPartnerReadAt(null)
+    lastMarked.current = null
     stick.current = true
   }, [matchId])
 
@@ -176,17 +180,25 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     const fetchMessages = async (first: boolean) => {
       try {
         const since = lastTimestamp.current
-         const path = since
-         ? `/messages/${matchId}?since=${encodeURIComponent(since)}`
-         : `/messages/${matchId}`
+        const path = since
+          ? `/messages/${matchId}?since=${encodeURIComponent(since)}`
+          : `/messages/${matchId}`
 
-         const res = await apiFetch(path)
+        const res = await apiFetch(path)
         if (!res.ok) {
           if (first && !cancelled) setMessagesError('Could not load messages')
           return
         }
         const data = await res.json()
         if (cancelled) return
+
+        // The partner's read pointer only ever moves forward
+        const readAt: string | null = data.partner_last_read_at ?? null
+        if (readAt) {
+          setPartnerReadAt((prev) =>
+            !prev || asDate(readAt).getTime() > asDate(prev).getTime() ? readAt : prev
+          )
+        }
 
         const incoming: Message[] = data.messages ?? []
         if (incoming.length > 0) {
@@ -211,6 +223,32 @@ export default function ChatView({ matchId }: { matchId?: string }) {
       clearInterval(interval)
     }
   }, [userId, matchId, hasCurrent])
+
+  // Tell the server these messages were read, but only while the tab is visible
+  useEffect(() => {
+    if (!userId || !matchId || !hasCurrent) return
+
+    const newestFromPartner = [...messages].reverse().find((m) => m.sender_id !== userId)
+    if (!newestFromPartner) return
+
+    const mark = () => {
+      if (document.visibilityState !== 'visible') return
+      if (lastMarked.current === newestFromPartner.id) return
+      lastMarked.current = newestFromPartner.id
+
+      apiFetch(`/messages/${matchId}/read`, { method: 'POST' })
+        .then((res) => {
+          if (!res.ok) lastMarked.current = null // try again next time
+        })
+        .catch(() => {
+          lastMarked.current = null
+        })
+    }
+
+    mark()
+    document.addEventListener('visibilitychange', mark)
+    return () => document.removeEventListener('visibilitychange', mark)
+  }, [messages, userId, matchId, hasCurrent])
 
   // Keep the view pinned to the newest message (unless the user scrolled up to read)
   useEffect(() => {
@@ -249,8 +287,8 @@ export default function ChatView({ matchId }: { matchId?: string }) {
 
     try {
       const res = await apiFetch('/messages', {
-         method: 'POST',
-         body: JSON.stringify({ match_id: matchId, content }),
+        method: 'POST',
+        body: JSON.stringify({ match_id: matchId, content }),
       })
 
       let data: any = null
@@ -314,7 +352,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     )
   }
 
-  // Build the message list with date dividers
+  // message list with date dividers and read ticks
   const items: React.ReactNode[] = []
   let lastDay = ''
   for (const m of messages) {
@@ -328,12 +366,31 @@ export default function ChatView({ matchId }: { matchId?: string }) {
       lastDay = label
     }
     const mine = m.sender_id === userId
+    const sending = m.id.startsWith('temp-')
+    const seen =
+      mine &&
+      !sending &&
+      partnerReadAt !== null &&
+      asDate(m.created_at).getTime() <= asDate(partnerReadAt).getTime()
+
     items.push(
       <div key={m.id} className={`${styles.msgRow} ${mine ? styles.mine : styles.theirs}`}>
         <div className={`${styles.bubble} ${mine ? styles.bubbleMine : styles.bubbleTheirs}`}>
           {m.content}
         </div>
-        <span className={styles.time}>{clock(m.created_at)}</span>
+        <span className={styles.timeRow}>
+          <span className={styles.time}>{clock(m.created_at)}</span>
+          {mine && !sending &&
+            (seen ? (
+              <span className={styles.tickSeen} title="Seen" aria-label="Seen">
+                <CheckCheck size={14} />
+              </span>
+            ) : (
+              <span className={styles.tickSent} title="Sent" aria-label="Sent">
+                <Check size={14} />
+              </span>
+            ))}
+        </span>
       </div>
     )
   }
