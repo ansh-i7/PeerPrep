@@ -1,18 +1,18 @@
 # PeerPrep
-
+ 
 PeerPrep is a study partner matching platform. A student signs in with a verified Gmail account, sets a subject, a date and a time window, sees everyone who is free for the same subject at an overlapping time, sends a connection request, and chats once the other person accepts.
-
+ 
 **Live app:** https://peer-prep-five.vercel.app
 **API:** https://peerprep-api-kpe9.onrender.com
 **Privacy policy:** https://peer-prep-five.vercel.app/privacy
 **Repositories:** [Frontend](<frontend-repo-url>) · [Backend API](<backend-repo-url>)
-
+ 
 > The API runs on a free Render instance that sleeps when idle. The first request after a quiet period can take 20-30 seconds while it wakes up.
-
+ 
 ---
-
+ 
 ## Table of contents
-
+ 
 1. [Features](#features)
 2. [Tech stack](#tech-stack)
 3. [Architecture](#architecture)
@@ -27,11 +27,11 @@ PeerPrep is a study partner matching platform. A student signs in with a verifie
 12. [Deployment](#deployment)
 13. [Known limitations](#known-limitations)
 14. [Roadmap](#roadmap)
-
+ 
 ---
-
+ 
 ## Features
-
+ 
 - **Verified sign-in:** accounts are created through Google, and only `@gmail.com` addresses are accepted. After the first Google sign-in, a user can set a password and log in with their Gmail address and that password as well.
 - **Study profile:** name, subject, a date, a time window and an Available or Busy status. A live preview shows how many people are free for the subject, date and time you have entered, before you save.
 - **Partner discovery:** a list of every available student with the same subject and date and an overlapping time window.
@@ -41,11 +41,11 @@ PeerPrep is a study partner matching platform. A student signs in with a verifie
 - **Dashboard:** active matches, pending requests, your status and availability, study windows with each partner, and recent activity.
 - **Public home page and privacy policy**, so visitors and Google can see what the app does and what data it uses.
 - **Responsive design:** every page works on phone widths, and the chat switches between list view and conversation view.
-
+ 
 ---
-
+ 
 ## Tech stack
-
+ 
 | Layer | Technology |
 |---|---|
 | Frontend | Next.js (App Router), React, TypeScript, CSS Modules, lucide-react |
@@ -53,28 +53,28 @@ PeerPrep is a study partner matching platform. A student signs in with a verifie
 | Database | PostgreSQL on Supabase |
 | Authentication | Supabase Auth with Google OAuth, optional password login, JWT access tokens |
 | Hosting | Vercel (frontend), Render (API), Supabase (database and auth) |
-
+ 
 ---
-
+ 
 ## Architecture
-
+ 
 PeerPrep has three parts. The browser app talks to Supabase directly for things Supabase already does well, and talks to a separate Express API for anything that needs to read other people's data. Every request to the API carries the user's access token, and the API verifies it before doing anything.
-
+ 
 ```mermaid
 flowchart LR
     subgraph Browser["Browser: Next.js app on Vercel"]
         UI["Pages and components"]
     end
-
+ 
     GOOGLE["Google OAuth"]
-
+ 
     subgraph Supabase["Supabase"]
         AUTH["Supabase Auth"]
         DB[("PostgreSQL")]
     end
-
+ 
     API["Express API on Render"]
-
+ 
     UI -->|"sign in, session"| AUTH
     AUTH -->|"verifies Gmail ownership"| GOOGLE
     UI -->|"own profile read and write, protected by RLS"| DB
@@ -82,9 +82,9 @@ flowchart LR
     API -->|"verify access token"| AUTH
     API -->|"secret key, bypasses RLS"| DB
 ```
-
+ 
 ### Who does what
-
+ 
 | Concern | Handled by | Why |
 |---|---|---|
 | Sign in, sessions, passwords | Browser to Supabase Auth, with Google as the identity provider | Identity verification and password hashing are security-critical, so I did not write my own. |
@@ -93,9 +93,9 @@ flowchart LR
 | Chat messages and read receipts | Express API | Keeps all message logic and access checks in one place, with a clear upgrade path to WebSockets. |
 | Dashboard and conversation lists | Express API | One request returns everything a page needs, instead of several. |
 | Knowing who is calling | Express middleware | The user id comes from the verified token, never from the request body or URL. |
-
+ 
 ### Sign-in flow
-
+ 
 ```mermaid
 sequenceDiagram
     participant U as User
@@ -103,7 +103,7 @@ sequenceDiagram
     participant S as Supabase Auth
     participant G as Google
     participant API as Express API
-
+ 
     U->>W: Continue with Google
     W->>S: signInWithOAuth (google)
     S->>G: Redirect to Google sign-in
@@ -113,9 +113,9 @@ sequenceDiagram
     W->>API: Requests with Bearer access token
     API->>S: Verify token, check Gmail and Google identity
 ```
-
+ 
 ### Request and chat flow
-
+ 
 ```mermaid
 sequenceDiagram
     participant A as User A
@@ -123,7 +123,7 @@ sequenceDiagram
     participant API as Express API
     participant DB as PostgreSQL
     participant B as User B
-
+ 
     A->>W: Open Partners page
     W->>API: GET /candidates (Bearer token)
     API->>DB: Read profiles, matches, requests
@@ -144,61 +144,61 @@ sequenceDiagram
     W->>API: POST /messages/:matchId/read
     API->>DB: Move B's read pointer to the newest message
 ```
-
+ 
 ---
-
+ 
 ## How it works
-
+ 
 ### Authentication and authorization
-
+ 
 These are separate checks.
-
+ 
 - **Sign-in:** a new account can only be created through Google, which proves the person owns the Gmail address. A database trigger rejects any new account that is not `@gmail.com`. After the first sign-in, the user can set a password on the Account page and then log in with that password as well.
 - **Authentication (who are you?):** the frontend reads the current session from Supabase and sends its access token in an `Authorization: Bearer` header. A middleware on the API asks Supabase to verify the token and attaches the user id to the request. It also requires a confirmed `@gmail.com` address and a Google identity on the account. Missing, invalid or expired tokens get a `401`. The id never comes from the URL or the request body, so a user cannot act as someone else.
 - **Authorization (what may you do?):** knowing who someone is does not mean they may see everything. Reading or sending messages checks that the user is one of the two people in that match. Responding to a request checks that it was sent to them. A user who is not a member gets "Conversation not found" instead of a "forbidden" error, so the API does not reveal which conversations exist.
-
+ 
 On the frontend, a small `apiFetch` helper attaches the token to every call and signs the user out if the API rejects it.
-
+ 
 ### Compatibility
-
+ 
 Two students are compatible when all of these are true:
-
+ 
 - Same subject. Subjects are compared through a normalized `subject_key` column, so `DSA`, `dsa` and ` DSA ` are the same subject.
 - Same available date.
 - Time windows overlap: each person's start is no later than the other's end.
 - The person is marked Available (Busy people are hidden from new matches).
-
+ 
 ### Connection requests
-
+ 
 A request has three states: `pending`, `accepted` and `declined`.
-
+ 
 - **Send:** the server re-checks that both people are still compatible, so a stale list on screen cannot create a bad request. If the other person already sent you a request, sending one back counts as accepting it.
 - **Accept or decline:** only the person who received the request can respond. On accept, the server checks compatibility again, creates the match and links it to the request.
 - **No duplicates:** a unique constraint on the sender and receiver pair blocks repeat requests at the database level.
-
+ 
 ### Matches stay honest
-
+ 
 A match is not trusted blindly. Every time matches are listed, they are checked against both people's current profiles. If someone changes their date or time and the schedules no longer overlap, the match drops out of the active list for both people. Chat history is kept.
-
+ 
 ### Chat
-
+ 
 Messages are stored in PostgreSQL. The chat page loads the history once, then asks the API for messages newer than the last one it has (`?since=timestamp`) every 3 seconds. A sent message appears instantly (optimistic render), and is replaced by the saved copy when the server confirms it. If the send fails, the unsent bubble is removed and the text is returned to the input.
-
+ 
 ### Read receipts
-
+ 
 Instead of marking every message, each match stores a **read pointer per person**: the time up to which that person has read (`user_a_last_read` and `user_b_last_read`).
-
+ 
 - When a chat is open and the browser tab is visible, the app tells the API, and the API moves that person's pointer to the newest message. A hidden tab never marks anything as read.
 - The pointer only moves forward, and it copies the newest message's own database timestamp, so differences between server clocks cannot mark future messages as read.
 - The message poll already returns the other person's pointer, so the sender sees the ticks turn green within a few seconds, with no extra real-time mechanism.
 - One update per conversation replaces one update per message, and the same pointers can power unread counts later.
-
+ 
 "Seen" means the other person had the conversation open and visible, not that they read every line.
-
+ 
 ---
-
+ 
 ## Pages
-
+ 
 | Route | Purpose |
 |---|---|
 | `/` | Public home page that explains the app |
@@ -212,17 +212,17 @@ Instead of marking every message, each match stores a **read pointer per person*
 | `/requests` | Accept or decline received requests, and track sent ones |
 | `/chat` | Conversation list with search |
 | `/chat/[matchId]` | An open conversation |
-
+ 
 A shared `Navbar`, `Avatar`, `AuthView` and `ChatView` component keep navigation, avatars, sign-in and chat consistent across pages.
-
+ 
 ---
-
+ 
 ## API reference
-
+ 
 Base URL: `https://peerprep-api-kpe9.onrender.com`
-
+ 
 Every route except `/` and `/health` requires the header `Authorization: Bearer <access token>`. The user is identified from the token, so no route takes a user id.
-
+ 
 | Method | Route | Description |
 |---|---|---|
 | GET | `/` | Friendly root message (public) |
@@ -237,9 +237,9 @@ Every route except `/` and `/health` requires the header `Authorization: Bearer 
 | POST | `/messages` | Send a message. Body: `{ match_id, content }`. You must be in the match. |
 | GET | `/messages/:matchId?since=` | Messages for a match, optionally only those after a timestamp. Also returns `partner_last_read_at`. You must be in the match. |
 | POST | `/messages/:matchId/read` | Mark the conversation as read up to the newest message. You must be in the match. |
-
+ 
 ### Status codes
-
+ 
 | Code | Used for |
 |---|---|
 | 200 | Success. Also returned for an empty result, since "no one found" is a normal outcome. |
@@ -250,11 +250,11 @@ Every route except `/` and `/health` requires the header `Authorization: Bearer 
 | 404 | Profile, request or conversation not found (also returned for a conversation you are not part of) |
 | 409 | State changed underneath you, for example the other person is now busy or the schedules no longer overlap, or the request was already answered |
 | 500 | Database error |
-
+ 
 ---
-
+ 
 ## Database schema
-
+ 
 ```mermaid
 erDiagram
     AUTH_USERS ||--o| PROFILES : has
@@ -263,10 +263,10 @@ erDiagram
     MATCHES ||--o{ MESSAGES : contains
     MATCHES ||--o{ CONNECTION_REQUESTS : "created from"
 ```
-
+ 
 <details>
 <summary>SQL for all tables</summary>
-
+ 
 ```sql
 create table profiles (
   id uuid references auth.users primary key,
@@ -282,7 +282,7 @@ create table profiles (
     check (status in ('available', 'busy')),
   created_at timestamp default now()
 );
-
+ 
 create table matches (
   id uuid default gen_random_uuid() primary key,
   user_a uuid references auth.users not null,
@@ -292,7 +292,7 @@ create table matches (
   user_b_last_read timestamp,
   created_at timestamp default now()
 );
-
+ 
 create table messages (
   id uuid default gen_random_uuid() primary key,
   match_id uuid references matches not null,
@@ -300,7 +300,7 @@ create table messages (
   content text not null,
   created_at timestamp default now()
 );
-
+ 
 create table connection_requests (
   id uuid default gen_random_uuid() primary key,
   from_user uuid references auth.users not null,
@@ -314,19 +314,19 @@ create table connection_requests (
   check (from_user <> to_user)
 );
 ```
-
+ 
 </details>
-
+ 
 **Why UUIDs:** Supabase uses UUIDs for user ids, so every foreign key has the same type, and the ids cannot be guessed in order.
-
+ 
 **Why `matches` is its own table:** a match is a relationship between two users, not a property of one. A profile says who you are, a match says who you are paired with, and messages belong to a single match. The per-person read pointers live there too, since they describe a person's position inside one conversation.
-
+ 
 **Why `subject_key` is a generated column:** the database keeps one normalized copy of the subject for matching, while the text the user typed is preserved for display.
-
+ 
 ---
-
+ 
 ## Security
-
+ 
 - **Verified identity on every API call.** The API verifies the Supabase access token (a signed JWT) on every route except `/` and `/health`, and takes the user id from it. Sender ids, request owners and profile ids are never read from the request body or the URL, so one user cannot impersonate another.
 - **Gmail-only, Google-verified accounts.** New accounts are created through Google, which proves ownership of the address. A trigger on `auth.users` rejects any new account that is not `@gmail.com`. The API also requires a confirmed `@gmail.com` address and a Google identity, so an account made with a made-up email and password is refused even if it reaches the database.
 - **Passwords only after verification.** There is no email and password signup. A user can add a password only while logged in through Google, so a password always belongs to an address that was already proven.
@@ -336,15 +336,15 @@ create table connection_requests (
 - **Restricted CORS.** Setting `ALLOWED_ORIGINS` limits which websites may call the API from a browser.
 - **Secrets stay out of Git.** `.env` files are ignored. Production values are set in Vercel and Render. Variables prefixed with `NEXT_PUBLIC_` are bundled into the browser, so they never hold secrets.
 - **Server-side re-validation.** The API re-checks availability and compatibility whenever it creates a request or a match, so a stale screen cannot produce an invalid state.
-
+ 
 **Supabase settings this depends on:** the Email provider stays enabled (for password login) with **Confirm email turned on**, so a directly created email account cannot be treated as verified. The setting can be checked with the project's public auth settings endpoint, where `mailer_autoconfirm` should be `false`.
-
+ 
 See [Known limitations](#known-limitations) for what is not covered yet.
-
+ 
 ---
-
+ 
 ## Design decisions
-
+ 
 | Decision | Reason | Trade-off |
 |---|---|---|
 | Google sign-in instead of email OTP | Google already proves the address is real, and it needs no email delivery setup. OTP would need a custom SMTP provider and template changes. | Users need a Google account, and non-Gmail addresses are excluded. |
@@ -360,13 +360,13 @@ See [Known limitations](#known-limitations) for what is not covered yet.
 | Request and accept before a match exists | A person should choose, and the other person should be able to say no. | One extra step before chatting, and no notifications yet. |
 | Validate matches when reading them | Nothing needs to be kept in sync when someone edits their schedule. | A few extra queries per page load. |
 | One endpoint per page (`/dashboard`, `/conversations`) | One request instead of several keeps pages fast. | Some duplicated query logic on the server. |
-
+ 
 ---
-
+ 
 ## Project structure
-
+ 
 ### Frontend
-
+ 
 ```
 app/
   auth.module.css            shared by login and signup
@@ -396,9 +396,9 @@ lib/
 public/
   study-bg.jpg
 ```
-
+ 
 ### Backend
-
+ 
 ```
 src/
   index.ts                   auth middleware, routes and matching logic
@@ -406,35 +406,35 @@ src/
 package.json
 tsconfig.json
 ```
-
+ 
 ---
-
+ 
 ## Running locally
-
+ 
 You need Node.js 18 or newer, a free Supabase project and a Google Cloud project.
-
+ 
 ### 1. Database
-
+ 
 In the Supabase SQL editor, run the [schema above](#database-schema), then enable Row-Level Security:
-
+ 
 ```sql
 alter table profiles enable row level security;
 alter table matches enable row level security;
 alter table messages enable row level security;
 alter table connection_requests enable row level security;
-
+ 
 create policy "Users can insert their own profile"
   on profiles for insert with check (auth.uid() = id);
-
+ 
 create policy "Users can update their own profile"
   on profiles for update using (auth.uid() = id);
-
+ 
 create policy "Users can view their own profile"
   on profiles for select using (auth.uid() = id);
 ```
-
+ 
 Then add the Gmail-only rule for new accounts:
-
+ 
 ```sql
 create or replace function public.enforce_gmail_only()
 returns trigger
@@ -449,97 +449,97 @@ begin
   return new;
 end;
 $$;
-
+ 
 create trigger enforce_gmail_only_trigger
 before insert on auth.users
 for each row execute function public.enforce_gmail_only();
 ```
-
+ 
 ### 2. Google sign-in
-
+ 
 1. In Google Cloud, create a project and set up the Google Auth Platform: audience **External**, scopes `openid`, `email` and `profile` only, and publish the app to **In production** (this needs a public home page and privacy policy URL, which this app provides).
 2. Create an OAuth client of type **Web application**. Add `http://localhost:3000` as an authorized JavaScript origin, and the callback URL shown on the Google provider page in Supabase as the authorized redirect URI.
 3. In Supabase, open **Authentication → Sign In / Providers**, enable **Google**, and paste the client ID and secret.
 4. Keep the **Email** provider enabled with **Confirm email** turned on.
 5. Under **Authentication → URL Configuration**, set the Site URL to your frontend URL and add `http://localhost:3000/**` to the redirect URLs.
-
+ 
 ### 3. Backend
-
+ 
 ```bash
 git clone <backend-repo-url>
 cd peerprep-api
 npm install
 ```
-
+ 
 Create `.env`:
-
+ 
 ```
 PORT=4000
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_SECRET_KEY=your_supabase_secret_key
 ALLOWED_ORIGINS=http://localhost:3000
 ```
-
+ 
 `ALLOWED_ORIGINS` is optional locally. If it is not set, every origin is allowed.
-
+ 
 ```bash
 npm run dev
 ```
-
+ 
 The API runs at `http://localhost:4000`.
-
+ 
 ### 4. Frontend
-
+ 
 ```bash
 git clone <frontend-repo-url>
 cd peerprep-web
 npm install
 ```
-
+ 
 Create `.env.local`:
-
+ 
 ```
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_publishable_key
 NEXT_PUBLIC_API_URL=http://localhost:4000
 ```
-
+ 
 ```bash
 npm run dev
 ```
-
+ 
 The app runs at `http://localhost:3000`. Restart the dev server after changing any environment variable.
-
+ 
 ### Try it with test accounts
-
+ 
 Use three real Gmail accounts with the same subject, the same date and overlapping times. Account A should see B and C, send B a request, B accepts it, and the two can chat. When B opens the chat, A's ticks turn green. Marking C as Busy should make C disappear from A's list.
-
+ 
 To check authentication, call a protected route without a token:
-
+ 
 ```bash
 curl http://localhost:4000/dashboard
 # {"error":"Missing access token"}
 ```
-
+ 
 ---
-
+ 
 ## Deployment
-
+ 
 | Service | Host | Settings |
 |---|---|---|
 | Frontend | Vercel | Auto-detected as Next.js. Set the three `NEXT_PUBLIC_` variables. |
 | API | Render (web service) | Build: `npm install && npm run build`. Start: `npm start`. Set `SUPABASE_URL`, `SUPABASE_SECRET_KEY` and `ALLOWED_ORIGINS` (the Vercel URL, plus `http://localhost:3000` if needed). |
 | Database and auth | Supabase | Managed. Site URL and redirect URLs must include the Vercel domain. |
 | Google sign-in | Google Cloud | OAuth client with the Vercel domain as an authorized origin and the Supabase callback as the redirect URI. App published to production. |
-
+ 
 Both Vercel and Render are connected to their GitHub repositories, so every push to `main` redeploys automatically. Environment variables are not part of the repository, so they must be set in each host's dashboard. The frontend and the API must be deployed together when an API change affects how the frontend calls it.
-
+ 
 ---
-
+ 
 ## Known limitations
-
+ 
 These are real gaps, listed with the fix I would apply.
-
+ 
 | Limitation | Fix |
 |---|---|
 | Chat is polling, not real time. | Socket.io or Supabase Realtime. |
@@ -558,11 +558,11 @@ These are real gaps, listed with the fix I would apply.
 | The sidebar endpoint runs one query per conversation. | A single SQL query or view. |
 | Any 401 response signs the user out, including a short Supabase outage. | Retry once before signing out. |
 | Free-tier hosting: Render sleeps when idle. | A paid always-on instance, or a keep-alive ping. |
-
+ 
 ---
-
+ 
 ## Roadmap
-
+ 
 1. Unread message counts, using the read pointers already stored.
 2. Real-time chat with Socket.io.
 3. Notifications for new requests and messages.
@@ -571,3 +571,4 @@ These are real gaps, listed with the fix I would apply.
 6. Multiple subjects per profile and recurring weekly availability with timezones.
 7. Smarter matching, for example ranking by shared topics, using the Gemini API.
 8. Group study sessions.
+ 
