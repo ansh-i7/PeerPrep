@@ -1,6 +1,8 @@
 # PeerPrep
  
-PeerPrep is a study partner matching platform. A student signs in with a verified Gmail account, sets a subject, a date and a time window, sees everyone who is free for the same subject at an overlapping time, sends a connection request, and chats once the other person accepts.
+**Find someone who’s free to study when you are.** PeerPrep is a full-stack study partner matching app built around a practical problem: students often want a study partner, but matching by subject alone doesn’t mean their schedules line up. Students create a profile with a subject and availability window, discover people with overlapping schedules, and choose to connect before a private conversation opens.
+
+The project brings together a Next.js and TypeScript frontend, a separately deployed Express API, Supabase Auth, and PostgreSQL. It includes Gmail-verified sign-in, server-checked matching and connection requests, access-controlled conversations, optimistic message sending, and read receipts. Chat currently loads new messages by polling the API every three seconds, a deliberate, documented trade-off with a clear path to realtime delivery.
  
 **Live app:** https://peer-prep-five.vercel.app
 **API:** https://peerprep-api-kpe9.onrender.com
