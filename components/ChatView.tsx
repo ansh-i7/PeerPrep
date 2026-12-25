@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { ArrowLeft, Search, Send, MessageCircle, Check, CheckCheck } from 'lucide-react'
+import { io } from 'socket.io-client'
 import { supabase } from '@/lib/supabase'
 import { apiFetch } from '@/lib/api'
 import Navbar from '@/components/Navbar'
@@ -167,7 +168,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     stick.current = true
   }, [matchId])
 
-  // Load the open conversation's messages, then poll for new ones every 3 seconds
+  // Load history over HTTP and receive live message/read events over Socket.IO.
   useEffect(() => {
     if (!userId || !matchId || !hasCurrent) return
 
@@ -177,9 +178,9 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     setMessagesError('')
     setMessagesLoading(true)
 
-    const fetchMessages = async (first: boolean) => {
+    const fetchMessages = async (first: boolean, fullHistory = false) => {
       try {
-        const since = lastTimestamp.current
+        const since = fullHistory ? null : lastTimestamp.current
         const path = since
           ? `/messages/${matchId}?since=${encodeURIComponent(since)}`
           : `/messages/${matchId}`
@@ -202,7 +203,10 @@ export default function ChatView({ matchId }: { matchId?: string }) {
 
         const incoming: Message[] = data.messages ?? []
         if (incoming.length > 0) {
-          lastTimestamp.current = incoming[incoming.length - 1].created_at
+          const newest = incoming[incoming.length - 1].created_at
+          if (!lastTimestamp.current || asDate(newest).getTime() > asDate(lastTimestamp.current).getTime()) {
+            lastTimestamp.current = newest
+          }
           setMessages((prev) => {
             const known = new Set(prev.map((m) => m.id))
             const fresh = incoming.filter((m) => !known.has(m.id))
@@ -216,11 +220,59 @@ export default function ChatView({ matchId }: { matchId?: string }) {
       }
     }
 
-    fetchMessages(true)
-    const interval = setInterval(() => fetchMessages(false), 3000)
+    void fetchMessages(true)
+
+    const socket = io(process.env.NEXT_PUBLIC_API_URL!, {
+      autoConnect: false,
+      auth: (callback) => {
+        void supabase.auth.getSession().then(({ data: { session } }) => {
+          callback({ token: session?.access_token ?? '' })
+        }).catch(() => callback({ token: '' }))
+      },
+    })
+
+    const onConnect = () => {
+      socket.emit(
+        'conversation:join',
+        { matchId },
+        (result: { ok: boolean; error?: string }) => {
+          if (!result.ok) {
+            if (!cancelled) setMessagesError(result.error ?? 'Could not join conversation')
+            return
+          }
+          // Re-fetch after every connection so messages sent while offline are recovered.
+          void fetchMessages(false, true)
+        }
+      )
+    }
+
+    const onMessage = (payload: { message: Message }) => {
+      const message = payload.message
+      if (message.match_id !== matchId) return
+      if (!lastTimestamp.current || asDate(message.created_at).getTime() > asDate(lastTimestamp.current).getTime()) {
+        lastTimestamp.current = message.created_at
+      }
+      setMessages((prev) =>
+        prev.some((known) => known.id === message.id) ? prev : [...prev, message]
+      )
+    }
+
+    const onRead = (payload: { matchId: string; userId: string; readAt: string }) => {
+      if (payload.matchId !== matchId || payload.userId === userId) return
+      setPartnerReadAt((prev) =>
+        !prev || asDate(payload.readAt).getTime() > asDate(prev).getTime() ? payload.readAt : prev
+      )
+    }
+
+    socket.on('connect', onConnect)
+    socket.on('message:created', onMessage)
+    socket.on('conversation:read', onRead)
+    socket.connect()
+
     return () => {
       cancelled = true
-      clearInterval(interval)
+      socket.emit('conversation:leave', { matchId })
+      socket.disconnect()
     }
   }, [userId, matchId, hasCurrent])
 
