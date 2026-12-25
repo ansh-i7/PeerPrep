@@ -2,7 +2,7 @@
  
 **Find someone who’s free to study when you are.** PeerPrep is a full-stack study partner matching app built around a practical problem: students often want a study partner, but matching by subject alone doesn’t mean their schedules line up. Students create a profile with a subject and availability window, discover people with overlapping schedules, and choose to connect before a private conversation opens.
 
-The project brings together a Next.js and TypeScript frontend, a separately deployed Express API, Supabase Auth, and PostgreSQL. It includes Gmail-verified sign-in, server-checked matching and connection requests, access-controlled conversations, optimistic message sending, and read receipts. Chat currently loads new messages by polling the API every three seconds, a deliberate, documented trade-off with a clear path to realtime delivery.
+The project brings together a Next.js and TypeScript frontend, a separately deployed Express API, Supabase Auth, and PostgreSQL. It includes Gmail-verified sign-in, server-checked matching and connection requests, access-controlled conversations, optimistic message sending, and live chat updates over authenticated Socket.IO connections. PostgreSQL remains the source of truth; the client reloads message history after reconnecting to recover anything missed while offline.
  
 **Live app:** https://peer-prep-five.vercel.app
 **API:** https://peerprep-api-kpe9.onrender.com
@@ -38,7 +38,7 @@ The project brings together a Next.js and TypeScript frontend, a separately depl
 - **Study profile:** name, subject, a date, a time window and an Available or Busy status. A live preview shows how many people are free for the subject, date and time you have entered, before you save.
 - **Partner discovery:** a list of every available student with the same subject and date and an overlapping time window.
 - **Connection requests:** send a request, and the other person accepts or declines it from a Requests page. A match is only created after acceptance.
-- **Chat:** a conversation sidebar with search, last-message previews and date dividers. Messages are stored in PostgreSQL and delivered by polling. Only the two people in a match can read or send messages in it.
+- **Chat:** a conversation sidebar with search, last-message previews and date dividers. Messages are stored in PostgreSQL and delivered live over authenticated Socket.IO match rooms. Only the two people in a match can join its room, read or send messages in it.
 - **Read receipts:** one grey tick means sent, and two green ticks mean the other person has opened the chat since the message arrived.
 - **Dashboard:** active matches, pending requests, your status and availability, study windows with each partner, and recent activity.
 - **Public home page and privacy policy**, so visitors and Google can see what the app does and what data it uses.
@@ -92,7 +92,7 @@ flowchart LR
 | Sign in, sessions, passwords | Browser to Supabase Auth, with Google as the identity provider | Identity verification and password hashing are security-critical, so I did not write my own. |
 | Saving and reading your own profile | Browser to Postgres | A single-row write by the row's owner. Row-Level Security restricts it to that user. |
 | Finding partners, requests, matches | Express API | These read other people's profiles, which needs elevated access that must never live in the browser. |
-| Chat messages and read receipts | Express API | Keeps all message logic and access checks in one place, with a clear upgrade path to WebSockets. |
+| Chat messages and read receipts | Express API and Socket.IO | The API owns message persistence and access checks; authenticated sockets deliver updates to the authorized match room. |
 | Dashboard and conversation lists | Express API | One request returns everything a page needs, instead of several. |
 | Knowing who is calling | Express middleware | The user id comes from the verified token, never from the request body or URL. |
  
@@ -137,11 +137,14 @@ sequenceDiagram
     W->>API: PATCH /requests/:id { action: accept }
     API->>DB: Re-check compatibility, create match, update request
     API-->>W: Match created
-    loop every 3 seconds
-        W->>API: GET /messages/:matchId?since=timestamp
-        API->>DB: Confirm user is in the match, read newer messages
-        API-->>W: New messages and the partner's read pointer
-    end
+    W->>API: Socket.IO connect with Supabase access token
+    W->>API: conversation:join { matchId }
+    API->>DB: Confirm user belongs to match
+    API-->>W: Join authorized match room
+    A->>W: Send message (existing authenticated REST endpoint)
+    W->>API: POST /messages { match_id, content }
+    API->>DB: Confirm membership and save message
+    API-->>W: message:created to match room
     B->>W: Chat open and visible
     W->>API: POST /messages/:matchId/read
     API->>DB: Move B's read pointer to the newest message
@@ -184,7 +187,7 @@ A match is not trusted blindly. Every time matches are listed, they are checked 
  
 ### Chat
  
-Messages are stored in PostgreSQL. The chat page loads the history once, then asks the API for messages newer than the last one it has (`?since=timestamp`) every 3 seconds. A sent message appears instantly (optimistic render), and is replaced by the saved copy when the server confirms it. If the send fails, the unsent bubble is removed and the text is returned to the input.
+Messages are stored in PostgreSQL. The chat page loads history over the authenticated REST API, then receives `message:created` events through a Socket.IO room after the API has saved each message. A sent message appears instantly (optimistic render), and is replaced by the saved copy when the server confirms it. If the send fails, the unsent bubble is removed and the text is returned to the input. On every socket connection or reconnect, the page fetches history again and merges by message id to recover missed events.
  
 ### Read receipts
  
@@ -192,7 +195,7 @@ Instead of marking every message, each match stores a **read pointer per person*
  
 - When a chat is open and the browser tab is visible, the app tells the API, and the API moves that person's pointer to the newest message. A hidden tab never marks anything as read.
 - The pointer only moves forward, and it copies the newest message's own database timestamp, so differences between server clocks cannot mark future messages as read.
-- The message poll already returns the other person's pointer, so the sender sees the ticks turn green within a few seconds, with no extra real-time mechanism.
+- The API broadcasts `conversation:read` after updating the pointer, so the sender sees the ticks change without waiting for a message poll.
 - One update per conversation replaces one update per message, and the same pointers can power unread counts later.
  
 "Seen" means the other person had the conversation open and visible, not that they read every line.
@@ -239,6 +242,17 @@ Every route except `/` and `/health` requires the header `Authorization: Bearer 
 | POST | `/messages` | Send a message. Body: `{ match_id, content }`. You must be in the match. |
 | GET | `/messages/:matchId?since=` | Messages for a match, optionally only those after a timestamp. Also returns `partner_last_read_at`. You must be in the match. |
 | POST | `/messages/:matchId/read` | Mark the conversation as read up to the newest message. You must be in the match. |
+
+### Socket.IO events
+
+The client connects to the API with `{ auth: { token: <Supabase access token> } }`. The server verifies the same Gmail and Google identity requirements as REST requests.
+
+| Direction | Event | Payload / behavior |
+|---|---|---|
+| Client to server | `conversation:join` | `{ matchId }`; joins only after the server confirms match membership. Acknowledges `{ ok, error? }`. |
+| Client to server | `conversation:leave` | `{ matchId }`; leaves that conversation room. |
+| Server to room | `message:created` | `{ message }`; emitted after the message is stored successfully. |
+| Server to room | `conversation:read` | `{ matchId, userId, readAt }`; emitted after the read pointer is updated. |
  
 ### Status codes
  
@@ -352,8 +366,8 @@ See [Known limitations](#known-limitations) for what is not covered yet.
 | Google sign-in instead of email OTP | Google already proves the address is real, and it needs no email delivery setup. OTP would need a custom SMTP provider and template changes. | Users need a Google account, and non-Gmail addresses are excluded. |
 | Password added after Google verification | Users who dislike going through Google every time can still log in with a password, without opening the door to fake emails. | No password-reset email yet. Google is the recovery path. |
 | Gmail rule enforced in the database and the API | A rule in only the frontend can be bypassed by calling the auth endpoint directly. | Two places to keep in sync. |
-| Polling instead of WebSockets | Simplest to build and host. No persistent connections, reconnection logic or websocket hosting rules. | Up to a 3-second delay and repeated requests when nothing changed. Moving to Socket.io is a contained change, since the API already owns messaging. |
-| Separate Express API instead of Next.js routes | Next.js routes are serverless, which suits CRUD but not long-lived connections. A normal server can host WebSockets later. | Two deployments, CORS configuration and more infrastructure. |
+| Socket.IO on the Express API | The API already owns chat authorization and writes, so it can broadcast only after persistence and membership checks. | A connection can drop during deploys; clients reconnect and reload history. Multiple API instances need a shared Socket.IO adapter to route room events across instances. |
+| Separate Express API instead of Next.js routes | The long-running API handles REST and persistent Socket.IO connections together. | Two deployments and CORS configuration. |
 | Auth and profile writes go straight to Supabase | They need no custom logic, and RLS protects them. Routing them through the API would only add latency. | Two places talk to the database, so security rules must be right in both. |
 | Verify tokens by asking Supabase (`auth.getUser`) | Always correct, also notices revoked sessions, and needs very little code. | One extra network call per API request. Verifying locally against Supabase's public keys would be faster at scale. |
 | User id comes from the token, not the request | A client can never claim to be someone else. | Every endpoint and page had to change when this was added. |
@@ -544,8 +558,9 @@ These are real gaps, listed with the fix I would apply.
  
 | Limitation | Fix |
 |---|---|
-| Chat is polling, not real time. | Socket.io or Supabase Realtime. |
-| Every API request makes an extra call to Supabase Auth to verify the token, and chat polls every 3 seconds. | Verify the JWT locally against Supabase's public keys. |
+| A socket connection is authenticated when it connects. | Close or refresh long-lived sockets when their Supabase access token expires. |
+| Every REST request makes an extra call to Supabase Auth to verify the token. | Verify the JWT locally against Supabase's public keys. |
+| Socket.IO broadcasts are local to one API instance. | Add the Socket.IO Redis adapter before scaling the API horizontally. |
 | No rate limiting. | Add rate limiting middleware. |
 | `ALLOWED_ORIGINS` must be set in production. If it is unset, every origin is allowed. | Fail on startup, or default to the production domain. |
 | No forgot-password flow. Reset emails need an SMTP provider. Google sign-in is the recovery path. | Add custom SMTP, which would also enable email OTP. |
@@ -566,7 +581,7 @@ These are real gaps, listed with the fix I would apply.
 ## Roadmap
  
 1. Unread message counts, using the read pointers already stored.
-2. Real-time chat with Socket.io.
+2. Shared Socket.IO adapter for horizontal API scaling.
 3. Notifications for new requests and messages.
 4. Custom SMTP for password reset and email OTP.
 5. Local JWT verification and rate limiting for the API.
