@@ -105,7 +105,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
   const stick = useRef(true)
 
   const loadConversations = useCallback(
-    async (uid: string) => {
+    async () => {
       try {
         const res = await apiFetch('/conversations')
         if (res.status === 404) {
@@ -136,16 +136,17 @@ export default function ChatView({ matchId }: { matchId?: string }) {
     let timer: ReturnType<typeof setInterval> | undefined
 
     const init = async () => {
-      const { data: { user } } = await supabase.auth.getUser()
+      const { data: { session } } = await supabase.auth.getSession()
+      const user = session?.user
       if (!user) {
         router.push('/login')
         return
       }
       if (cancelled) return
       setUserId(user.id)
-      await loadConversations(user.id)
+      await loadConversations()
       if (cancelled) return
-      timer = setInterval(() => loadConversations(user.id), 20000)
+      timer = setInterval(() => loadConversations(), 20000)
     }
     init()
 
@@ -170,7 +171,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
 
   // Load history over HTTP and receive live message/read events over Socket.IO.
   useEffect(() => {
-    if (!userId || !matchId || !hasCurrent) return
+    if (!userId || !matchId) return
 
     let cancelled = false
     lastTimestamp.current = null
@@ -274,7 +275,7 @@ export default function ChatView({ matchId }: { matchId?: string }) {
       socket.emit('conversation:leave', { matchId })
       socket.disconnect()
     }
-  }, [userId, matchId, hasCurrent])
+  }, [userId, matchId])
 
   // Tell the server these messages were read, but only while the tab is visible
   useEffect(() => {
@@ -395,15 +396,6 @@ export default function ChatView({ matchId }: { matchId?: string }) {
       (c.partner?.subject ?? '').toLowerCase().includes(q)
   )
 
-  if (listLoading) {
-    return (
-      <div className={styles.page}>
-        <Navbar />
-        <div className={styles.center}>Loading your chats...</div>
-      </div>
-    )
-  }
-
   // message list with date dividers and read ticks
   const items: React.ReactNode[] = []
   let lastDay = ''
@@ -484,7 +476,19 @@ export default function ChatView({ matchId }: { matchId?: string }) {
             {listError && <p className={styles.sideError}>{listError}</p>}
 
             <div className={styles.convList}>
-              {conversations.length === 0 ? (
+              {listLoading ? (
+                <div className={styles.loadingList} aria-label="Loading conversations">
+                  {Array.from({ length: 5 }, (_, index) => (
+                    <div className={styles.loadingConversation} key={index}>
+                      <span className={styles.skeletonAvatar} />
+                      <div className={styles.loadingConversationBody}>
+                        <span className={`${styles.skeletonLine} ${styles.skeletonName}`} />
+                        <span className={`${styles.skeletonLine} ${styles.skeletonPreview}`} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : conversations.length === 0 ? (
                 <p className={styles.sideEmpty}>
                   No conversations yet. Once a request is accepted, your chat appears here.
                 </p>
@@ -525,7 +529,12 @@ export default function ChatView({ matchId }: { matchId?: string }) {
           </aside>
 
           <section className={styles.main}>
-            {!matchId ? (
+            {listLoading ? (
+              <div className={styles.state} aria-live="polite">
+                <p className={styles.stateTitle}>Loading your chats</p>
+                <p className={styles.stateText}>Your conversations will appear here in a moment.</p>
+              </div>
+            ) : !matchId ? (
               <div className={styles.state}>
                 <div className={styles.stateIcon}><MessageCircle size={24} /></div>
                 {conversations.length === 0 ? (

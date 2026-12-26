@@ -34,6 +34,21 @@
 .preview { font-size: 12px; color: #6b7280; margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sideEmpty { padding: 24px 18px; font-size: 13px; color: #6b7280; }
 .sideError { padding: 12px 18px; font-size: 12px; color: #d33; }
+.loadingList { padding-top: 2px; }
+.loadingConversation { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid #f0f1f5; }
+.loadingConversationBody { flex: 1; display: grid; gap: 9px; }
+.skeletonAvatar, .skeletonLine {
+  display: block; background: linear-gradient(90deg, #f0f1f5 25%, #f8f9fb 50%, #f0f1f5 75%);
+  background-size: 200% 100%; animation: chatShimmer 1.4s ease-in-out infinite;
+}
+.skeletonAvatar { width: 42px; height: 42px; border-radius: 50%; flex: 0 0 auto; }
+.skeletonLine { height: 9px; border-radius: 999px; }
+.skeletonName { width: 48%; }
+.skeletonPreview { width: 76%; }
+@keyframes chatShimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .skeletonAvatar, .skeletonLine { animation: none; }
+}
 
 /* Conversation */
 .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
