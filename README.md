@@ -43,6 +43,7 @@ The project brings together a Next.js and TypeScript frontend, a separately depl
 - **Dashboard:** active matches, pending requests, your status and availability, study windows with each partner, and recent activity.
 - **Public home page and privacy policy**, so visitors and Google can see what the app does and what data it uses.
 - **Responsive design:** every page works on phone widths, and the chat switches between list view and conversation view.
+- **Light and dark themes:** a site-wide toggle is available on every page, and the selected theme is saved in the browser.
  
 ---
  

@@ -69,7 +69,8 @@ export default function PrivacyPage() {
         <h2>Cookies and local storage</h2>
         <p>
           PeerPrep stores a sign-in session in your browser so that you stay logged in. We do not use
-          advertising or tracking cookies.
+          advertising or tracking cookies. Your light or dark mode preference is also saved in local
+          storage on this device.
         </p>
 
         <h2>Keeping and deleting your data</h2>

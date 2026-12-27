@@ -34,15 +34,15 @@ export default function AuthCallbackPage() {
         alignItems: 'center',
         justifyContent: 'center',
         padding: 16,
-        background: '#fafafa',
-        color: '#111',
+        background: 'var(--page-bg)',
+        color: 'var(--text)',
         fontSize: 14,
       }}
     >
       {error ? (
         <div style={{ textAlign: 'center', maxWidth: 360 }}>
-          <p style={{ color: '#d33' }}>{error}</p>
-          <Link href="/login" style={{ color: '#111', fontWeight: 600 }}>Back to login</Link>
+          <p style={{ color: 'var(--error-text)' }}>{error}</p>
+          <Link href="/login" style={{ color: 'var(--text)', fontWeight: 600 }}>Back to login</Link>
         </div>
       ) : (
         'Signing you in...'

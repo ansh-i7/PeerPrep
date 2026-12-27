@@ -1,8 +1,67 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #ffffff;
   --foreground: #171717;
+  --page-bg: #f6f7fb;
+  --surface: #ffffff;
+  --surface-muted: #f1f3f8;
+  --surface-accent: #f3f8f5;
+  --text: #111827;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
+  --text-faint: #9ca3af;
+  --brand: #1e1b4b;
+  --brand-bg: #1e1b4b;
+  --primary-bg: #0f1020;
+  --text-on-primary: #ffffff;
+  --pill-text: #0f1020;
+  --border: #e8eaf0;
+  --border-soft: #f0f1f5;
+  --border-control: #d9dce5;
+  --success-surface: #dcfce7;
+  --success-text: #166534;
+  --success-border: #bbf7d0;
+  --danger-surface: #fee2e2;
+  --danger-text: #991b1b;
+  --danger-border: #fecaca;
+  --error-text: #d33;
+  --warning-surface: #fffbeb;
+  --warning-text: #92400e;
+  --warning-border: #fde68a;
+}
+
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --background: #0b1120;
+  --foreground: #f3f4f6;
+  --page-bg: #0b1120;
+  --surface: #111827;
+  --surface-muted: #1f2937;
+  --surface-accent: #173628;
+  --text: #f3f4f6;
+  --text-secondary: #cbd5e1;
+  --text-muted: #9ca3af;
+  --text-faint: #94a3b8;
+  --brand: #c7d2fe;
+  --brand-bg: #312e81;
+  --primary-bg: #e5e7eb;
+  --text-on-primary: #111827;
+  --pill-text: #111827;
+  --border: #374151;
+  --border-soft: #273449;
+  --border-control: #4b5563;
+  --success-surface: #14532d;
+  --success-text: #bbf7d0;
+  --success-border: #166534;
+  --danger-surface: #7f1d1d;
+  --danger-text: #fecaca;
+  --danger-border: #991b1b;
+  --error-text: #fca5a5;
+  --warning-surface: #78350f;
+  --warning-text: #fde68a;
+  --warning-border: #92400e;
 }
 
 @theme inline {
@@ -16,4 +75,30 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+.themeToggle {
+  position: fixed;
+  left: 18px;
+  bottom: 18px;
+  z-index: 50;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border-control);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 6px 20px rgba(15, 16, 32, 0.16);
+  cursor: pointer;
+  transition: transform 160ms ease, background-color 160ms ease, color 160ms ease;
+}
+
+.themeToggle:hover { transform: translateY(-2px); }
+.themeToggle:focus-visible { outline: 3px solid #22c55e; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .themeToggle { transition: none; }
 }
